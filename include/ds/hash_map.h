@@ -1,0 +1,79 @@
+#pragma once
+
+#include <cstddef>
+#include <functional>
+#include <utility>
+#include <vector>
+
+namespace ds {
+
+// Unordered key-value map using separate chaining: each bucket holds a short
+// list of the entries whose hash selects it.
+template <typename K, typename V, typename Hash = std::hash<K>>
+class HashMap {
+ public:
+  HashMap() : buckets_(8) {}
+
+  // Returns true if the key is new. If it exists, replaces its value and
+  // returns false. May invalidate pointers returned by find.
+  bool insert(const K& key, V value) {
+    if (V* existing = find(key)) {
+      *existing = std::move(value);
+      return false;
+    }
+    buckets_[bucket_of(key)].emplace_back(key, std::move(value));
+    ++size_;
+    return true;
+  }
+
+  // Returns nullptr when the key is missing. Never inserts.
+  const V* find(const K& key) const {
+    for (const Entry& entry : buckets_[bucket_of(key)]) {
+      if (entry.first == key) {
+        return &entry.second;
+      }
+    }
+    return nullptr;
+  }
+
+  V* find(const K& key) {
+    // Safe: *this is not const here, so the value found is not const either.
+    return const_cast<V*>(std::as_const(*this).find(key));
+  }
+
+  // Returns false when the key is missing. May invalidate pointers returned by
+  // find.
+  bool erase(const K& key) {
+    Bucket& bucket = buckets_[bucket_of(key)];
+    for (Entry& entry : bucket) {
+      if (entry.first == key) {
+        // Order inside a bucket does not matter, so fill the gap with the last
+        // entry instead of shifting everything after it.
+        if (&entry != &bucket.back()) {
+          entry = std::move(bucket.back());
+        }
+        bucket.pop_back();
+        --size_;
+        return true;
+      }
+    }
+    return false;
+  }
+
+  std::size_t size() const { return size_; }
+  bool empty() const { return size_ == 0; }
+
+ private:
+  using Entry = std::pair<K, V>;
+  using Bucket = std::vector<Entry>;
+
+  std::size_t bucket_of(const K& key) const {
+    return hash_(key) % buckets_.size();
+  }
+
+  std::vector<Bucket> buckets_;
+  std::size_t size_ = 0;
+  Hash hash_;
+};
+
+}  // namespace ds
