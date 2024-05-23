@@ -3,6 +3,7 @@
 #include <gtest/gtest.h>
 
 #include <cstddef>
+#include <functional>
 #include <string>
 #include <utility>
 
@@ -10,6 +11,22 @@ namespace {
 
 struct AlwaysZeroHash {
   std::size_t operator()(int) const { return 0; }
+};
+
+// Counts how many keys a lookup looks at, which shows how full the buckets are.
+struct CountedKey {
+  int number;
+  bool operator==(const CountedKey& other) const {
+    ++comparisons;
+    return number == other.number;
+  }
+  static inline std::size_t comparisons = 0;
+};
+
+struct CountedKeyHash {
+  std::size_t operator()(const CountedKey& key) const {
+    return std::hash<int>{}(key.number);
+  }
 };
 
 }  // namespace
@@ -96,4 +113,31 @@ TEST(HashMap, WorksWithStringKeys) {
   EXPECT_EQ(map.find("missing"), nullptr);
   EXPECT_TRUE(map.erase(long_key));
   EXPECT_EQ(map.find(long_key), nullptr);
+}
+
+TEST(HashMap, GrowingKeepsEveryEntry) {
+  ds::HashMap<int, std::string> map;
+  for (int key = 0; key < 1'000; ++key) {
+    ASSERT_TRUE(map.insert(key, std::to_string(key)));
+    ASSERT_EQ(map.size(), static_cast<std::size_t>(key) + 1);
+    // Around each doubling as well as between them.
+    for (int earlier = 0; earlier <= key; ++earlier) {
+      const std::string* value = map.find(earlier);
+      ASSERT_NE(value, nullptr) << earlier << " after inserting " << key;
+      ASSERT_EQ(*value, std::to_string(earlier));
+    }
+  }
+}
+
+TEST(HashMap, BucketsStayShortAsItGrows) {
+  ds::HashMap<CountedKey, int, CountedKeyHash> map;
+  const std::size_t count = 10'000;
+  for (std::size_t i = 0; i < count; ++i) {
+    map.insert({static_cast<int>(i)}, 0);
+  }
+  CountedKey::comparisons = 0;
+  for (std::size_t i = 0; i < count; ++i) {
+    ASSERT_NE(map.find({static_cast<int>(i)}), nullptr);
+  }
+  EXPECT_LE(CountedKey::comparisons, 2 * count);
 }

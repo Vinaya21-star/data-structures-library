@@ -8,7 +8,8 @@
 namespace ds {
 
 // Unordered key-value map using separate chaining: each bucket holds a short
-// list of the entries whose hash selects it.
+// list of the entries whose hash selects it, and the number of buckets doubles
+// as the map fills up.
 template <typename K, typename V, typename Hash = std::hash<K>>
 class HashMap {
  public:
@@ -20,6 +21,10 @@ class HashMap {
     if (V* existing = find(key)) {
       *existing = std::move(value);
       return false;
+    }
+    // Keep at most 0.75 entries per bucket, so that lists stay short.
+    if ((size_ + 1) * 4 > buckets_.size() * 3) {
+      rehash(buckets_.size() * 2);
     }
     buckets_[bucket_of(key)].emplace_back(key, std::move(value));
     ++size_;
@@ -69,6 +74,18 @@ class HashMap {
 
   std::size_t bucket_of(const K& key) const {
     return hash_(key) % buckets_.size();
+  }
+
+  // Every entry has to move, because its bucket depends on the bucket count.
+  // Doubling makes that rare enough for insert to stay O(1) on average.
+  void rehash(std::size_t new_count) {
+    std::vector<Bucket> old_buckets(new_count);
+    std::swap(buckets_, old_buckets);
+    for (Bucket& bucket : old_buckets) {
+      for (Entry& entry : bucket) {
+        buckets_[bucket_of(entry.first)].push_back(std::move(entry));
+      }
+    }
   }
 
   std::vector<Bucket> buckets_;
