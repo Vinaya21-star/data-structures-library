@@ -26,6 +26,7 @@ target_include_directories(ds INTERFACE include)
 enable_testing()
 find_package(Threads REQUIRED)
 add_executable(tests
+  tests/binary_heap_test.cpp
   tests/random_seed_test.cpp)
 target_link_libraries(tests PRIVATE ds GTest::gtest_main Threads::Threads)
 include(GoogleTest)
