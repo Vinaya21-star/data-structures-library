@@ -4,9 +4,14 @@
 
 #include <cstddef>
 #include <functional>
+#include <queue>
+#include <random>
 #include <stdexcept>
 #include <string>
 #include <vector>
+
+#include "random_keys.h"
+#include "random_seed.h"
 
 namespace {
 
@@ -17,6 +22,42 @@ auto pop_all(Heap& heap) {
     popped.push_back(heap.pop());
   }
   return popped;
+}
+
+template <typename T>
+void compare_with_priority_queue() {
+  std::mt19937_64 random(random_seed());
+  std::uniform_int_distribution<int> any_number(-10'000, 10'000);
+  std::uniform_int_distribution<int> percent(0, 99);
+
+  ds::BinaryHeap<T> heap;
+  std::priority_queue<T> expected;
+  for (int step = 0; step < 100'000; ++step) {
+    SCOPED_TRACE("step " + std::to_string(step));
+    // Slightly more pushes than pops, so the heap grows but also empties early
+    // on, and both paths are used all the time.
+    if (percent(random) < 52) {
+      const T value = make_key<T>(any_number(random));
+      heap.push(value);
+      expected.push(value);
+    } else if (expected.empty()) {
+      ASSERT_THROW(heap.pop(), std::out_of_range);
+    } else {
+      ASSERT_EQ(heap.pop(), expected.top());
+      expected.pop();
+    }
+    ASSERT_EQ(heap.size(), expected.size());
+    if (!expected.empty()) {
+      ASSERT_EQ(heap.top(), expected.top());
+    }
+  }
+
+  // Emptying it checks every item left, not only the ones that reached the top.
+  while (!expected.empty()) {
+    ASSERT_EQ(heap.pop(), expected.top());
+    expected.pop();
+  }
+  EXPECT_TRUE(heap.empty());
 }
 
 }  // namespace
@@ -106,4 +147,32 @@ TEST(BinaryHeap, BuildingTakesLinearComparisons) {
   // Two comparisons per level, and the heights of all nodes add up to under n.
   EXPECT_LE(comparisons, 2 * ascending.size());
   EXPECT_EQ(heap.top(), 99'999);
+}
+
+TEST(BinaryHeap, RandomOperationsMatchPriorityQueueWithInts) {
+  compare_with_priority_queue<int>();
+}
+
+TEST(BinaryHeap, RandomOperationsMatchPriorityQueueWithStrings) {
+  compare_with_priority_queue<std::string>();
+}
+
+TEST(BinaryHeap, BuildingFromRandomListsMatchesPriorityQueue) {
+  std::mt19937_64 random(random_seed());
+  std::uniform_int_distribution<int> any_number(-50, 50);
+  // Every size from 0 to 200 covers all shapes of the last level.
+  for (std::size_t size = 0; size <= 200; ++size) {
+    SCOPED_TRACE("size " + std::to_string(size));
+    std::vector<int> items;
+    for (std::size_t i = 0; i < size; ++i) {
+      items.push_back(any_number(random));
+    }
+    ds::BinaryHeap<int> heap(items);
+    std::priority_queue<int> expected(items.begin(), items.end());
+    while (!expected.empty()) {
+      ASSERT_EQ(heap.pop(), expected.top());
+      expected.pop();
+    }
+    ASSERT_TRUE(heap.empty());
+  }
 }
