@@ -5,7 +5,10 @@
 #include <cstddef>
 #include <functional>
 #include <string>
+#include <unordered_map>
 #include <utility>
+
+#include "random_map_comparison.h"
 
 namespace {
 
@@ -28,6 +31,13 @@ struct CountedKeyHash {
     return std::hash<int>{}(key.number);
   }
 };
+
+template <typename K, typename Hash = std::hash<K>>
+void compare_with_unordered_map(int key_range) {
+  ds::HashMap<K, int, Hash> map;
+  std::unordered_map<K, int> expected;
+  compare_random_operations<K>(map, expected, key_range, [](int) {});
+}
 
 }  // namespace
 
@@ -140,4 +150,17 @@ TEST(HashMap, BucketsStayShortAsItGrows) {
     ASSERT_NE(map.find({static_cast<int>(i)}), nullptr);
   }
   EXPECT_LE(CountedKey::comparisons, 2 * count);
+}
+
+TEST(HashMap, RandomOperationsMatchUnorderedMapWithInts) {
+  compare_with_unordered_map<int>(20'000);
+}
+
+TEST(HashMap, RandomOperationsMatchUnorderedMapWithStrings) {
+  compare_with_unordered_map<std::string>(20'000);
+}
+
+TEST(HashMap, RandomOperationsMatchUnorderedMapInOneBucket) {
+  // Few keys, because every operation searches the whole map.
+  compare_with_unordered_map<int, AlwaysZeroHash>(100);
 }
