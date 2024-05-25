@@ -152,6 +152,21 @@ TEST(HashMap, BucketsStayShortAsItGrows) {
   EXPECT_LE(CountedKey::comparisons, 2 * count);
 }
 
+TEST(HashMap, BucketsStayShortWhenHashesShareTheirLowBits) {
+  // std::hash<int> returns the number itself, so without mixing all of these
+  // would pick the same few buckets. Pointers have the same pattern.
+  ds::HashMap<CountedKey, int, CountedKeyHash> map;
+  const std::size_t count = 10'000;
+  for (std::size_t i = 0; i < count; ++i) {
+    map.insert({static_cast<int>(i * 1024)}, 0);
+  }
+  CountedKey::comparisons = 0;
+  for (std::size_t i = 0; i < count; ++i) {
+    ASSERT_NE(map.find({static_cast<int>(i * 1024)}), nullptr);
+  }
+  EXPECT_LE(CountedKey::comparisons, 2 * count);
+}
+
 TEST(HashMap, RandomOperationsMatchUnorderedMapWithInts) {
   compare_with_unordered_map<int>(20'000);
 }

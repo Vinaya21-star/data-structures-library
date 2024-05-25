@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <utility>
 #include <vector>
@@ -73,7 +74,15 @@ class HashMap {
   using Bucket = std::vector<Entry>;
 
   std::size_t bucket_of(const K& key) const {
-    return hash_(key) % buckets_.size();
+    // The bucket count is a power of two, so "hash % count" would use only the
+    // low bits of the hash. std::hash<int> returns the number itself, and keys
+    // such as multiples of 1024 would then share a few buckets. Multiplying by
+    // a large odd constant (2^64 / golden ratio) carries every low bit into the
+    // upper half, which is the half used. The xor first brings in the high bits.
+    std::uint64_t hash = hash_(key);
+    hash ^= hash >> 32;
+    hash *= 0x9E3779B97F4A7C15;
+    return (hash >> 32) % buckets_.size();
   }
 
   // Every entry has to move, because its bucket depends on the bucket count.
