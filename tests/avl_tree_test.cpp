@@ -6,6 +6,8 @@
 #include <utility>
 #include <vector>
 
+#include "avl_checker.h"
+
 namespace {
 
 template <typename K, typename V>
@@ -14,6 +16,11 @@ std::vector<std::pair<K, V>> entries(const ds::AvlTree<K, V>& tree) {
   tree.for_each(
       [&](const K& key, const V& value) { result.emplace_back(key, value); });
   return result;
+}
+
+template <typename K, typename V>
+void expect_valid(const ds::AvlTree<K, V>& tree) {
+  ASSERT_EQ(ds::AvlTreeInspector::find_problem(tree), "");
 }
 
 }  // namespace
@@ -75,4 +82,18 @@ TEST(AvlTree, WorksWithStringKeys) {
                                {"apple", 3},
                                {"pear", 1}}));
   EXPECT_EQ(tree.find("missing"), nullptr);
+}
+
+TEST(AvlTree, StoresTheHeight) {
+  ds::AvlTree<int, int> tree;
+  EXPECT_EQ(tree.height(), 0);
+  tree.insert(2, 0);
+  EXPECT_EQ(tree.height(), 1);
+  tree.insert(1, 0);
+  EXPECT_EQ(tree.height(), 2);
+  tree.insert(3, 0);
+  EXPECT_EQ(tree.height(), 2);
+  tree.insert(4, 0);
+  EXPECT_EQ(tree.height(), 3);
+  expect_valid(tree);
 }

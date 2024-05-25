@@ -26,6 +26,7 @@ target_include_directories(ds INTERFACE include)
 enable_testing()
 find_package(Threads REQUIRED)
 add_executable(tests
+  tests/avl_checker_test.cpp
   tests/avl_tree_test.cpp
   tests/binary_heap_test.cpp
   tests/hash_map_test.cpp

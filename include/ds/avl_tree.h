@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <cstddef>
 #include <memory>
 #include <utility>
@@ -49,7 +50,13 @@ class AvlTree {
   std::size_t size() const { return size_; }
   bool empty() const { return size_ == 0; }
 
+  // Number of nodes on the longest path from the root down; 0 when empty.
+  int height() const { return height_of(root_); }
+
  private:
+  // Defined in tests/avl_checker.h, so that the checks stay out of the library.
+  friend struct AvlTreeInspector;
+
   struct Node {
     Node(const K& k, V v) : key(k), value(std::move(v)) {}
 
@@ -57,7 +64,16 @@ class AvlTree {
     V value;
     std::unique_ptr<Node> left;
     std::unique_ptr<Node> right;
+    int height = 1;  // of the subtree that starts here
   };
+
+  static int height_of(const std::unique_ptr<Node>& node) {
+    return node == nullptr ? 0 : node->height;
+  }
+
+  static void update_height(Node& node) {
+    node.height = 1 + std::max(height_of(node.left), height_of(node.right));
+  }
 
   // Takes the owning pointer by reference, so that a new node can be attached
   // to it directly, whether it is the root or the child of another node.
@@ -67,14 +83,19 @@ class AvlTree {
       node = std::make_unique<Node>(key, std::move(value));
       return true;
     }
+    bool is_new = false;
     if (key < node->key) {
-      return insert_below(node->left, key, value);
+      is_new = insert_below(node->left, key, value);
+    } else if (node->key < key) {
+      is_new = insert_below(node->right, key, value);
+    } else {
+      node->value = std::move(value);
     }
-    if (node->key < key) {
-      return insert_below(node->right, key, value);
+    // Runs on the way back up, so the children are already correct.
+    if (is_new) {
+      update_height(*node);
     }
-    node->value = std::move(value);
-    return false;
+    return is_new;
   }
 
   template <typename Visit>
