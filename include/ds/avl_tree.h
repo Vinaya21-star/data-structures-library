@@ -11,7 +11,8 @@ namespace ds {
 //
 // It is a binary search tree in which the two sides of every node differ in
 // height by at most 1. That keeps the height at or below about
-// 1.44 * log2(n + 2), so insert and find are O(log n) even when the keys arrive already sorted.
+// 1.44 * log2(n + 2), so insert, find and erase are O(log n) even when the keys
+// arrive already sorted.
 template <typename K, typename V>
 class AvlTree {
  public:
@@ -23,6 +24,16 @@ class AvlTree {
       ++size_;
     }
     return is_new;
+  }
+
+  // Returns false when the key is missing. Pointers returned by find for other
+  // keys stay valid, because nodes are relinked and never copied.
+  bool erase(const K& key) {
+    const bool erased = erase_below(root_, key);
+    if (erased) {
+      --size_;
+    }
+    return erased;
   }
 
   // Returns nullptr when the key is missing. Never inserts.
@@ -150,6 +161,54 @@ class AvlTree {
       rebalance(node);
     }
     return is_new;
+  }
+
+  static bool erase_below(std::unique_ptr<Node>& node, const K& key) {
+    if (node == nullptr) {
+      return false;
+    }
+    bool erased = true;
+    if (key < node->key) {
+      erased = erase_below(node->left, key);
+    } else if (node->key < key) {
+      erased = erase_below(node->right, key);
+    } else {
+      remove_node(node);
+    }
+    // node is empty if it was a leaf that has just been removed.
+    if (erased && node != nullptr) {
+      rebalance(node);
+    }
+    return erased;
+  }
+
+  // Destroys node and puts what remains of its subtree in its place. The caller
+  // rebalances the replacement.
+  static void remove_node(std::unique_ptr<Node>& node) {
+    if (node->left == nullptr) {
+      node = std::move(node->right);
+    } else if (node->right == nullptr) {
+      node = std::move(node->left);
+    } else {
+      // The smallest key on the right is the next one in order, so it can take
+      // this place without breaking the order on either side.
+      std::unique_ptr<Node> successor = detach_smallest(node->right);
+      successor->left = std::move(node->left);
+      successor->right = std::move(node->right);
+      node = std::move(successor);
+    }
+  }
+
+  // Unlinks and returns the leftmost node, rebalancing on the way back up.
+  static std::unique_ptr<Node> detach_smallest(std::unique_ptr<Node>& node) {
+    if (node->left == nullptr) {
+      std::unique_ptr<Node> smallest = std::move(node);
+      node = std::move(smallest->right);
+      return smallest;
+    }
+    std::unique_ptr<Node> smallest = detach_smallest(node->left);
+    rebalance(node);
+    return smallest;
   }
 
   template <typename Visit>

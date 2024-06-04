@@ -155,3 +155,64 @@ TEST(AvlTree, StaysShallowWhenKeysArriveSorted) {
   EXPECT_EQ(*ascending.find(99'999), 99'999);
   EXPECT_EQ(*descending.find(-99'999), 99'999);
 }
+
+TEST(AvlTree, Erases) {
+  ds::AvlTree<int, int> tree;
+  EXPECT_FALSE(tree.erase(1)) << "empty tree";
+  tree.insert(1, 10);
+  EXPECT_FALSE(tree.erase(2)) << "missing key";
+  EXPECT_EQ(tree.size(), 1u);
+  EXPECT_TRUE(tree.erase(1)) << "the root, which is also the last entry";
+  EXPECT_FALSE(tree.erase(1)) << "already erased";
+  EXPECT_TRUE(tree.empty());
+  EXPECT_EQ(tree.height(), 0);
+  EXPECT_TRUE(tree.insert(1, 11)) << "usable again after the last erase";
+  EXPECT_EQ(*tree.find(1), 11);
+}
+
+TEST(AvlTree, ErasingTheRootPromotesTheNextKey) {
+  ds::AvlTree<int, int> tree;
+  for (int key : {4, 2, 6, 1, 3, 5, 7}) {
+    tree.insert(key, key * 10);
+  }
+  ASSERT_EQ(ds::AvlTreeInspector::root(tree).key, 4);
+  EXPECT_TRUE(tree.erase(4));
+  EXPECT_EQ(ds::AvlTreeInspector::root(tree).key, 5);
+  EXPECT_EQ(entries(tree),
+            (std::vector<std::pair<int, int>>{
+                {1, 10}, {2, 20}, {3, 30}, {5, 50}, {6, 60}, {7, 70}}));
+  expect_valid(tree);
+}
+
+TEST(AvlTree, ErasingKeepsPointersToOtherValues) {
+  ds::AvlTree<int, int> tree;
+  for (int key : {4, 2, 6, 1, 3, 5, 7}) {
+    tree.insert(key, key * 10);
+  }
+  const int* successor = tree.find(5);
+  EXPECT_TRUE(tree.erase(4));
+  EXPECT_EQ(successor, tree.find(5));
+  EXPECT_EQ(*successor, 50);
+}
+
+TEST(AvlTree, StaysValidForEveryEraseOrderOfSevenKeys) {
+  // These insert orders give trees of different shapes.
+  const std::vector<std::vector<int>> insert_orders = {
+      {4, 2, 6, 1, 3, 5, 7}, {3, 2, 5, 1, 4, 6, 7}, {5, 3, 6, 2, 4, 7, 1}};
+  for (const auto& insert_order : insert_orders) {
+    std::vector<int> erase_order = {1, 2, 3, 4, 5, 6, 7};
+    do {
+      SCOPED_TRACE(testing::PrintToString(erase_order));
+      ds::AvlTree<int, int> tree;
+      for (int key : insert_order) {
+        tree.insert(key, key);
+      }
+      for (int key : erase_order) {
+        ASSERT_TRUE(tree.erase(key));
+        ASSERT_EQ(tree.find(key), nullptr);
+        ASSERT_NO_FATAL_FAILURE(expect_valid(tree));
+      }
+      ASSERT_TRUE(tree.empty());
+    } while (std::next_permutation(erase_order.begin(), erase_order.end()));
+  }
+}
