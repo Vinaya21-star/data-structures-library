@@ -41,3 +41,10 @@ TEST(AvlChecker, NoticesALostNode) {
   EXPECT_EQ(ds::AvlTreeInspector::find_problem(tree),
             "size() does not match the number of nodes");
 }
+
+TEST(AvlChecker, NoticesAnUnbalancedNode) {
+  auto tree = make_tree();
+  // The right side keeps its two levels, so every stored height stays correct.
+  ds::AvlTreeInspector::root(tree).left.reset();
+  EXPECT_EQ(ds::AvlTreeInspector::find_problem(tree), "not balanced at key 4");
+}

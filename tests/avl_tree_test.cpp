@@ -2,6 +2,8 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <cmath>
 #include <string>
 #include <utility>
 #include <vector>
@@ -21,6 +23,8 @@ std::vector<std::pair<K, V>> entries(const ds::AvlTree<K, V>& tree) {
 template <typename K, typename V>
 void expect_valid(const ds::AvlTree<K, V>& tree) {
   ASSERT_EQ(ds::AvlTreeInspector::find_problem(tree), "");
+  // The known worst case for a tree that obeys the balance rule everywhere.
+  ASSERT_LE(tree.height(), 1.44 * std::log2(tree.size() + 2.0));
 }
 
 }  // namespace
@@ -96,4 +100,58 @@ TEST(AvlTree, StoresTheHeight) {
   tree.insert(4, 0);
   EXPECT_EQ(tree.height(), 3);
   expect_valid(tree);
+}
+
+TEST(AvlTree, RotatesInAllFourCases) {
+  const std::vector<std::vector<int>> cases = {
+      {3, 2, 1},  // left-left
+      {1, 2, 3},  // right-right
+      {3, 1, 2},  // left-right
+      {1, 3, 2},  // right-left
+  };
+  for (const auto& keys : cases) {
+    SCOPED_TRACE(testing::PrintToString(keys));
+    ds::AvlTree<int, int> tree;
+    for (int key : keys) {
+      tree.insert(key, 0);
+    }
+    const auto& root = ds::AvlTreeInspector::root(tree);
+    EXPECT_EQ(root.key, 2);
+    ASSERT_NE(root.left, nullptr);
+    EXPECT_EQ(root.left->key, 1);
+    ASSERT_NE(root.right, nullptr);
+    EXPECT_EQ(root.right->key, 3);
+    expect_valid(tree);
+  }
+}
+
+TEST(AvlTree, StaysValidForEveryInsertOrderOfSevenKeys) {
+  std::vector<int> keys = {1, 2, 3, 4, 5, 6, 7};
+  do {
+    SCOPED_TRACE(testing::PrintToString(keys));
+    ds::AvlTree<int, int> tree;
+    for (int key : keys) {
+      tree.insert(key, key);
+      ASSERT_NO_FATAL_FAILURE(expect_valid(tree));
+    }
+    ASSERT_EQ(tree.size(), keys.size());
+  } while (std::next_permutation(keys.begin(), keys.end()));
+}
+
+TEST(AvlTree, StaysShallowWhenKeysArriveSorted) {
+  ds::AvlTree<int, int> ascending;
+  ds::AvlTree<int, int> descending;
+  for (int key = 0; key < 100'000; ++key) {
+    ascending.insert(key, key);
+    descending.insert(-key, key);
+    // Checking walks the whole tree, so do it at every step only while small.
+    if (key < 1'000) {
+      ASSERT_NO_FATAL_FAILURE(expect_valid(ascending));
+      ASSERT_NO_FATAL_FAILURE(expect_valid(descending));
+    }
+  }
+  expect_valid(ascending);
+  expect_valid(descending);
+  EXPECT_EQ(*ascending.find(99'999), 99'999);
+  EXPECT_EQ(*descending.find(-99'999), 99'999);
 }

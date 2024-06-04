@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdlib>
 #include <sstream>
 #include <string>
 
@@ -57,6 +58,9 @@ struct AvlTreeInspector {
     const int height = 1 + std::max(left, right);
     if (node->height != height) {
       report(walk, "wrong stored height", node->key);
+    }
+    if (std::abs(left - right) > 1) {
+      report(walk, "not balanced", node->key);
     }
     return height;
   }

@@ -7,7 +7,11 @@
 
 namespace ds {
 
-// Ordered key-value map stored as a binary search tree. Keys need operator<.
+// Ordered key-value map. Keys need operator<.
+//
+// It is a binary search tree in which the two sides of every node differ in
+// height by at most 1. That keeps the height at or below about
+// 1.44 * log2(n + 2), so insert and find are O(log n) even when the keys arrive already sorted.
 template <typename K, typename V>
 class AvlTree {
  public:
@@ -75,6 +79,56 @@ class AvlTree {
     node.height = 1 + std::max(height_of(node.left), height_of(node.right));
   }
 
+  /* Lifts the left child above node:
+
+           node          pivot
+          /    \        /     \
+       pivot    C  ->  A      node
+       /   \                  /  \
+      A     B                B    C
+
+     The key order A < pivot < B < node < C is the same before and after. */
+  static void rotate_right(std::unique_ptr<Node>& node) {
+    std::unique_ptr<Node> pivot = std::move(node->left);
+    node->left = std::move(pivot->right);
+    update_height(*node);  // before pivot, which is now its parent
+    pivot->right = std::move(node);
+    update_height(*pivot);
+    node = std::move(pivot);
+  }
+
+  // The mirror image: lifts the right child above node.
+  static void rotate_left(std::unique_ptr<Node>& node) {
+    std::unique_ptr<Node> pivot = std::move(node->right);
+    node->right = std::move(pivot->left);
+    update_height(*node);
+    pivot->left = std::move(node);
+    update_height(*pivot);
+    node = std::move(pivot);
+  }
+
+  // Restores the height and balance of node after one side changed by at most
+  // one level. Both subtrees must already be balanced.
+  static void rebalance(std::unique_ptr<Node>& node) {
+    const int difference = height_of(node->left) - height_of(node->right);
+    if (difference > 1) {
+      // Left-right: a single rotation would move the tall inner subtree across
+      // without making it shorter, so first turn this into left-left.
+      if (height_of(node->left->left) < height_of(node->left->right)) {
+        rotate_left(node->left);
+      }
+      rotate_right(node);
+    } else if (difference < -1) {
+      // Right-left: first turn this into right-right.
+      if (height_of(node->right->right) < height_of(node->right->left)) {
+        rotate_right(node->right);
+      }
+      rotate_left(node);
+    } else {
+      update_height(*node);
+    }
+  }
+
   // Takes the owning pointer by reference, so that a new node can be attached
   // to it directly, whether it is the root or the child of another node.
   static bool insert_below(std::unique_ptr<Node>& node, const K& key,
@@ -93,7 +147,7 @@ class AvlTree {
     }
     // Runs on the way back up, so the children are already correct.
     if (is_new) {
-      update_height(*node);
+      rebalance(node);
     }
     return is_new;
   }
