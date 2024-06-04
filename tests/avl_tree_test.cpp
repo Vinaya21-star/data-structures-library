@@ -4,11 +4,13 @@
 
 #include <algorithm>
 #include <cmath>
+#include <map>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "avl_checker.h"
+#include "random_map_comparison.h"
 
 namespace {
 
@@ -25,6 +27,23 @@ void expect_valid(const ds::AvlTree<K, V>& tree) {
   ASSERT_EQ(ds::AvlTreeInspector::find_problem(tree), "");
   // The known worst case for a tree that obeys the balance rule everywhere.
   ASSERT_LE(tree.height(), 1.44 * std::log2(tree.size() + 2.0));
+}
+
+// Checking the balance walks the whole tree, so check_every trades how often
+// that happens against how large the tree is. Everything else is compared after
+// every operation either way.
+template <typename K>
+void compare_with_map(int key_range, int check_every) {
+  ds::AvlTree<K, int> tree;
+  std::map<K, int> expected;
+  compare_random_operations<K>(tree, expected, key_range, [&](int step) {
+    if (step % check_every == 0) {
+      ASSERT_NO_FATAL_FAILURE(expect_valid(tree));
+    }
+  });
+  expect_valid(tree);
+  EXPECT_EQ(entries(tree), (std::vector<std::pair<K, int>>(expected.begin(),
+                                                           expected.end())));
 }
 
 }  // namespace
@@ -215,4 +234,16 @@ TEST(AvlTree, StaysValidForEveryEraseOrderOfSevenKeys) {
       ASSERT_TRUE(tree.empty());
     } while (std::next_permutation(erase_order.begin(), erase_order.end()));
   }
+}
+
+TEST(AvlTree, RandomOperationsMatchMapCheckingEveryStep) {
+  compare_with_map<int>(200, 1);
+}
+
+TEST(AvlTree, RandomOperationsMatchMapWithStringsCheckingEveryStep) {
+  compare_with_map<std::string>(200, 1);
+}
+
+TEST(AvlTree, RandomOperationsMatchMapOnALargeTree) {
+  compare_with_map<int>(50'000, 500);
 }
