@@ -76,10 +76,12 @@ Nanoseconds per operation, **ours / standard library**, lower is better.
 
 Intel Core i7-14700HX (mixed performance and efficiency cores; pinned to a
 performance core), g++ 16.2.1, `-O3 -DNDEBUG`, random 64-bit keys, medians of
-1,001, 21 and 7 runs. A desktop session was running, so expect some noise.
+1,001, 21 and 7 runs. A desktop session was running. A second run agreed within
+about 5% up to 100,000 items, but tree times at 1,000,000 moved by up to 23%.
 
-- The heap and the tree are within about 30% of the standard library, in either
-  direction, at every size.
+- The heap and the tree are mostly within 20% of the standard library. Finding a
+  present key among 1,000,000 was faster in our tree: 0.72 and 0.63 times the
+  time of `std::map` in the two runs.
 - `HashMap::insert` is about 2 to 3 times slower. Every bucket is a separate
   vector, so its first entry allocates memory, and each doubling does so again.
 - `HashMap::erase` looks 4 to 6 times faster partly because it does less: a
