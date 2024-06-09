@@ -34,3 +34,13 @@ add_executable(tests
 target_link_libraries(tests PRIVATE ds GTest::gtest_main Threads::Threads)
 include(GoogleTest)
 gtest_discover_tests(tests)
+
+# Only meaningful with -DCMAKE_BUILD_TYPE=Release and ASAN off. The program
+# prints how it was built next to its results.
+string(TOUPPER "${CMAKE_BUILD_TYPE}" build_type_upper)
+set(build_flags "${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_${build_type_upper}}")
+string(STRIP "${build_flags}" build_flags)
+add_executable(benchmark bench/benchmark.cpp)
+target_link_libraries(benchmark PRIVATE ds)
+target_compile_definitions(benchmark PRIVATE
+  BUILD_TYPE="${CMAKE_BUILD_TYPE}" BUILD_FLAGS="${build_flags}")
