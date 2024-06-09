@@ -16,6 +16,17 @@ namespace ds {
 template <typename K, typename V>
 class AvlTree {
  public:
+  AvlTree() = default;
+
+  // The default moves would leave the old size behind in the emptied source.
+  AvlTree(AvlTree&& other) noexcept
+      : root_(std::move(other.root_)), size_(std::exchange(other.size_, 0)) {}
+  AvlTree& operator=(AvlTree&& other) noexcept {
+    root_ = std::move(other.root_);
+    size_ = std::exchange(other.size_, 0);
+    return *this;
+  }
+
   // Returns true if the key is new. If it exists, replaces its value and
   // returns false.
   bool insert(const K& key, V value) {

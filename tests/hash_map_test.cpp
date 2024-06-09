@@ -167,6 +167,33 @@ TEST(HashMap, BucketsStayShortWhenHashesShareTheirLowBits) {
   EXPECT_LE(CountedKey::comparisons, 2 * count);
 }
 
+TEST(HashMap, CopiesAreIndependent) {
+  ds::HashMap<int, int> original;
+  original.insert(1, 10);
+  ds::HashMap<int, int> copy = original;
+  copy.insert(1, 11);
+  copy.insert(2, 20);
+  EXPECT_EQ(*original.find(1), 10);
+  EXPECT_EQ(original.size(), 1u);
+}
+
+TEST(HashMap, MovedFromMapIsEmptyAndUsable) {
+  ds::HashMap<int, int> source;
+  source.insert(1, 10);
+  ds::HashMap<int, int> target = std::move(source);
+  EXPECT_EQ(*target.find(1), 10);
+  EXPECT_EQ(source.size(), 0u);
+  EXPECT_EQ(source.find(1), nullptr);
+  EXPECT_TRUE(source.insert(2, 20));
+
+  target = std::move(source);
+  EXPECT_EQ(target.size(), 1u);
+  EXPECT_EQ(target.find(1), nullptr);
+  EXPECT_EQ(*target.find(2), 20);
+  EXPECT_TRUE(source.empty());
+  EXPECT_FALSE(source.erase(2));
+}
+
 TEST(HashMap, RandomOperationsMatchUnorderedMapWithInts) {
   compare_with_unordered_map<int>(20'000);
 }

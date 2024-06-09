@@ -236,6 +236,23 @@ TEST(AvlTree, StaysValidForEveryEraseOrderOfSevenKeys) {
   }
 }
 
+TEST(AvlTree, MovedFromTreeIsEmptyAndUsable) {
+  ds::AvlTree<int, int> source;
+  source.insert(1, 10);
+  ds::AvlTree<int, int> target = std::move(source);
+  EXPECT_EQ(*target.find(1), 10);
+  EXPECT_EQ(source.size(), 0u);
+  EXPECT_EQ(source.find(1), nullptr);
+  EXPECT_TRUE(source.insert(2, 20));
+
+  target = std::move(source);
+  EXPECT_EQ(target.size(), 1u);
+  EXPECT_EQ(*target.find(2), 20);
+  EXPECT_TRUE(source.empty());
+  expect_valid(source);
+  expect_valid(target);
+}
+
 TEST(AvlTree, RandomOperationsMatchMapCheckingEveryStep) {
   compare_with_map<int>(200, 1);
 }
