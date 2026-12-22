@@ -1,7 +1,6 @@
 #pragma once
 
 #include <cstddef>
-#include <cstdint>
 #include <functional>
 #include <utility>
 #include <vector>
@@ -15,19 +14,6 @@ template <typename K, typename V, typename Hash = std::hash<K>>
 class HashMap {
  public:
   HashMap() : buckets_(8) {}
-
-  HashMap(const HashMap&) = default;
-  HashMap& operator=(const HashMap&) = default;
-
-  // The default moves would leave the source with no buckets at all, and the
-  // next lookup in it would divide by zero. Swapping with a new map leaves the
-  // source empty and usable.
-  HashMap(HashMap&& other) : HashMap() { swap(other); }
-  HashMap& operator=(HashMap&& other) {
-    HashMap taken(std::move(other));
-    swap(taken);
-    return *this;
-  }
 
   // Returns true if the key is new. If it exists, replaces its value and
   // returns false. May invalidate pointers returned by find.
@@ -86,22 +72,8 @@ class HashMap {
   using Entry = std::pair<K, V>;
   using Bucket = std::vector<Entry>;
 
-  void swap(HashMap& other) {
-    std::swap(buckets_, other.buckets_);
-    std::swap(size_, other.size_);
-    std::swap(hash_, other.hash_);
-  }
-
   std::size_t bucket_of(const K& key) const {
-    // The bucket count is a power of two, so "hash % count" would use only the
-    // low bits of the hash. std::hash<int> returns the number itself, and keys
-    // such as multiples of 1024 would then share a few buckets. Multiplying by
-    // a large odd constant (2^64 / golden ratio) carries every low bit into the
-    // upper half, which is the half used. The xor first brings in the high bits.
-    std::uint64_t hash = hash_(key);
-    hash ^= hash >> 32;
-    hash *= 0x9E3779B97F4A7C15;
-    return (hash >> 32) % buckets_.size();
+    return hash_(key) % buckets_.size();
   }
 
   // Every entry has to move, because its bucket depends on the bucket count.
